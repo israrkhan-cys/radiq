@@ -4,6 +4,7 @@
 
 class QQuickWindow;
 class SocketServer;
+class QScreen;
 
 class OverlayController final : public QObject {
     Q_OBJECT
@@ -22,6 +23,8 @@ public slots:
     Q_INVOKABLE void finishHide();
 
 private:
+    QScreen* currentActiveScreen() const;
+
     QQuickWindow *m_window = nullptr;
 };
 
