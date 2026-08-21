@@ -44,6 +44,21 @@ int matchScore(const QString &text, const QString &query) {
     }
     return -1;
 }
+
+bool isHyprlandLuaConfig() {
+    static const bool cached = QFile::exists(
+        QDir::homePath() + "/.config/hypr/hyprland.lua");
+    return cached;
+}
+
+QString escapeLuaString(const QString &s) {
+    QString out = s;
+    out.replace('\\', "\\\\");
+    out.replace('"', "\\\"");
+    return out;
+}
+
+
 } // namespace
 
 AppCatalogModel::AppCatalogModel(ConfigStore *configStore, QObject *parent)
@@ -122,14 +137,31 @@ void AppCatalogModel::launch(const QString &desktopId) {
     }
 }
 
+
+// this needed to be changed to new lua syntax style from the old old hyprctl dispatch exec <exec
 void AppCatalogModel::launchExec(const QString &exec) {
     QString cleaned = cleanExec(exec);
     if (cleaned.isEmpty()) {
         qWarning() << "Cleaned exec string is empty, cannot launch.";
         return;
     }
-    qDebug() << "Launching via hyprctl exec:" << cleaned;
-    QProcess::startDetached("hyprctl", QStringList() << "dispatch" << "exec" << "--" << cleaned);
+
+    QStringList args;
+    if (isHyprlandLuaConfig()) {
+        // Lua root: hyprctl dispatch evaluates everything after "dispatch"
+        // as raw Lua (hl.dispatch(...)), so it must be a valid, self-contained
+        // Lua expression passed as ONE argv element.
+        const QString luaExpr = QStringLiteral("hl.dsp.exec_cmd(\"%1\")")
+                                     .arg(escapeLuaString(cleaned));
+        args << "dispatch" << luaExpr;
+        qDebug() << "Launching via hyprctl dispatch (lua):" << luaExpr;
+    } else {
+        // Classic hyprlang root: original keyword-argument syntax.
+        args << "dispatch" << "exec" << "--" << cleaned;
+        qDebug() << "Launching via hyprctl dispatch (classic):" << cleaned;
+    }
+
+    QProcess::startDetached("hyprctl", args);
 }
 
 QString AppCatalogModel::searchQuery() const {
