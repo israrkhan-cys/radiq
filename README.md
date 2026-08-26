@@ -94,6 +94,11 @@ Add these lines to `~/.config/hypr/hyprland.conf`:
 exec-once = radiqd
 bind = SUPER, A, exec, radiqctl toggle
 ```
+**lua format**
+```
+hl.exec_cmd("radiqd")
+hl.bind("SUPER + D", hl.dsp.exec_cmd("radiqctl toggle"))
+```
 
 **If built manually from source**, use the full path to your build output:
 ```conf
