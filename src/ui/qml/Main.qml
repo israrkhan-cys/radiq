@@ -11,21 +11,14 @@ Window {
     flags: Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint
 
     property int activeIndex: 0
-    property int searchListIndex: 0
     readonly property bool isSearching: appCatalog.searchQuery.length > 0
-
-    onSearchListIndexChanged: {
-        if (isSearching && searchListView) {
-            searchListView.positionViewAtIndex(searchListIndex, ListView.Contain)
-        }
-    }
 
     onVisibleChanged: {
         if (visible) {
+            appCatalog.refreshIfStale();
             searchField.text = "";
             appCatalog.searchQuery = "";
             activeIndex = 0;
-            searchListIndex = 0;
             mainWrapper.active = true;
             searchField.forceActiveFocus();
         }
@@ -94,12 +87,7 @@ Window {
             anchors.centerIn: parent
             width: 600
             height: 600
-            opacity: isSearching ? 0 : 1
-            scale: isSearching ? 0.8 : 1
-            visible: opacity > 0
-
-            Behavior on opacity { NumberAnimation { duration: config.animationDurationMs; easing.type: Easing.OutQuad } }
-            Behavior on scale { NumberAnimation { duration: config.animationDurationMs; easing.type: Easing.OutQuad } }
+            readonly property int wedgeCount: Math.min(isSearching ? appCatalog.count : appCatalog.wheelApps.length, 8)
 
             // Math helper for mapping mouse coordinate to wedge index
             function getSlotIndex(mx, my) {
@@ -111,13 +99,16 @@ Window {
                 }
                 
                 var angle = Math.atan2(dy, dx);
-                var step = 2 * Math.PI / appCatalog.wheelApps.length;
+                if (wedgeCount === 0) {
+                    return -1;
+                }
+                var step = 2 * Math.PI / wedgeCount;
                 var normalizedAngle = angle + Math.PI / 2 + (step / 2);
                 if (normalizedAngle < 0) {
                     normalizedAngle += 2 * Math.PI;
                 }
                 
-                var idx = Math.floor(normalizedAngle / step) % appCatalog.wheelApps.length;
+                var idx = Math.floor(normalizedAngle / step) % wedgeCount;
                 return idx;
             }
 
@@ -136,8 +127,10 @@ Window {
                 onClicked: function(mouse) {
                     var idx = wheelContainer.getSlotIndex(mouse.x, mouse.y);
                     if (idx !== -1) {
-                        var app = appCatalog.wheelApps[idx];
-                        appCatalog.launch(app.desktopId);
+                        var desktopId = isSearching
+                            ? appCatalog.desktopIdAt(idx)
+                            : appCatalog.wheelApps[idx].desktopId;
+                        appCatalog.launch(desktopId);
                         mainWrapper.active = false;
                     }
                 }
@@ -145,14 +138,24 @@ Window {
 
             // Wheel slots (Wedges and Icons)
             Repeater {
-                model: appCatalog.wheelApps
+                model: isSearching ? appCatalog : appCatalog.wheelApps
 
                 delegate: Item {
                     id: slot
                     anchors.fill: parent
+                    visible: index < wheelContainer.wedgeCount
 
+                    readonly property var appData: isSearching
+                        ? ({
+                            desktopId: model.desktopId,
+                            name: model.name,
+                            iconName: model.iconName,
+                            firstLetter: model.firstLetter,
+                            hasIcon: model.hasIcon
+                        })
+                        : modelData
                     readonly property bool isActive: index === activeIndex
-                    readonly property real angleStep: 2 * Math.PI / appCatalog.wheelApps.length
+                    readonly property real angleStep: 2 * Math.PI / wheelContainer.wedgeCount
                     readonly property real midAngle: -Math.PI / 2 + index * angleStep
                     
                     // Angles for Canvas (with a small gap)
@@ -230,19 +233,19 @@ Window {
 
                         Image {
                             anchors.fill: parent
-                            source: modelData.hasIcon ? "image://appicon/" + modelData.iconName : ""
-                            visible: modelData.hasIcon
+                            source: appData.hasIcon ? "image://appicon/" + appData.iconName : ""
+                            visible: appData.hasIcon
                             fillMode: Image.PreserveAspectFit
                         }
 
                         Rectangle {
                             anchors.fill: parent
-                            visible: !modelData.hasIcon
+                            visible: !appData.hasIcon
                             color: "transparent"
 
                             Text {
                                 anchors.centerIn: parent
-                                text: modelData.firstLetter
+                                text: appData.firstLetter
                                 color: isActive ? config.borderHighlightColor : "white"
                                 font.family: config.fontFamily
                                 font.bold: true
@@ -275,7 +278,9 @@ Window {
                 // Highlighted App Name
                 Text {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    text: activeIndex >= 0 && activeIndex < appCatalog.wheelApps.length ? appCatalog.wheelApps[activeIndex].name : ""
+                    text: activeIndex >= 0 && activeIndex < wheelContainer.wedgeCount
+                          ? (isSearching ? appCatalog.nameAt(activeIndex) : appCatalog.wheelApps[activeIndex].name)
+                          : ""
                     color: "white"
                     font.family: config.fontFamily
                     font.pixelSize: 14
@@ -318,38 +323,22 @@ Window {
                             }
                             event.accepted = true;
                         } else if (event.key === Qt.Key_Down || event.key === Qt.Key_Right) {
-                            if (isSearching) {
-                                if (searchListView.count > 0) {
-                                    searchListIndex = (searchListIndex + 1) % searchListView.count;
-                                }
-                            } else {
-                                activeIndex = (activeIndex + 1) % appCatalog.wheelApps.length;
+                            if (wheelContainer.wedgeCount > 0) {
+                                activeIndex = (activeIndex + 1) % wheelContainer.wedgeCount;
                             }
                             event.accepted = true;
                         } else if (event.key === Qt.Key_Up || event.key === Qt.Key_Left) {
-                            if (isSearching) {
-                                if (searchListView.count > 0) {
-                                    searchListIndex = (searchListIndex - 1 + searchListView.count) % searchListView.count;
-                                }
-                            } else {
-                                activeIndex = (activeIndex - 1 + appCatalog.wheelApps.length) % appCatalog.wheelApps.length;
+                            if (wheelContainer.wedgeCount > 0) {
+                                activeIndex = (activeIndex - 1 + wheelContainer.wedgeCount) % wheelContainer.wedgeCount;
                             }
                             event.accepted = true;
                         } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
-                            if (isSearching) {
-                                if (searchListView.count > 0 && searchListIndex >= 0 && searchListIndex < searchListView.count) {
-                                    var desktopId = appCatalog.desktopIdAt(searchListIndex);
-                                    if (desktopId) {
-                                        appCatalog.launch(desktopId);
-                                        mainWrapper.active = false;
-                                    }
-                                }
-                            } else {
-                                if (activeIndex >= 0 && activeIndex < appCatalog.wheelApps.length) {
-                                    var app = appCatalog.wheelApps[activeIndex];
-                                    appCatalog.launch(app.desktopId);
-                                    mainWrapper.active = false;
-                                }
+                            if (activeIndex >= 0 && activeIndex < wheelContainer.wedgeCount) {
+                                var desktopId = isSearching
+                                    ? appCatalog.desktopIdAt(activeIndex)
+                                    : appCatalog.wheelApps[activeIndex].desktopId;
+                                appCatalog.launch(desktopId);
+                                mainWrapper.active = false;
                             }
                             event.accepted = true;
                         }
@@ -357,147 +346,18 @@ Window {
 
                     onTextChanged: {
                         appCatalog.searchQuery = text;
-                        searchListIndex = 0;
+                        activeIndex = 0;
                     }
                 }
 
                 // Search Status / Count Hint
                 Text {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    text: isSearching ? (searchListView.count + " matches") : "Active slot"
+                    text: isSearching ? (appCatalog.count + " matches") : "Active slot"
                     color: "#565F89"
                     font.family: config.fontFamily
                     font.pixelSize: 11
                     horizontalAlignment: Text.AlignHCenter
-                }
-            }
-        }
-
-        // Fuzzy Search Results Panel (Fades in below/around the center circle)
-        Item {
-            id: searchResultsContainer
-            anchors.horizontalCenter: parent.horizontalCenter
-            anchors.top: parent.top
-            anchors.topMargin: parent.height / 2 + config.ringInnerRadius * 0.9 + 15
-            anchors.bottom: parent.bottom
-            anchors.bottomMargin: 40
-            width: 550
-            opacity: isSearching ? 1 : 0
-            scale: isSearching ? 1 : 0.8
-            visible: opacity > 0
-
-            Behavior on opacity { NumberAnimation { duration: config.animationDurationMs; easing.type: Easing.OutQuad } }
-            Behavior on scale { NumberAnimation { duration: config.animationDurationMs; easing.type: Easing.OutQuad } }
-
-            Rectangle {
-                anchors.fill: parent
-                color: "#1A1B26"
-                radius: 16
-                border.color: config.borderColor
-                border.width: 1
-                clip: true
-
-                ListView {
-                    id: searchListView
-                    anchors.fill: parent
-                    anchors.margins: 12
-                    model: appCatalog
-                    spacing: 6
-                    currentIndex: searchListIndex
-
-                    onCountChanged: {
-                        if (searchListIndex >= count) {
-                            searchListIndex = Math.max(0, count - 1);
-                        }
-                    }
-
-                    delegate: Rectangle {
-                        width: ListView.view.width
-                        height: 58
-                        radius: 8
-
-                        readonly property bool isCurrent: index === searchListIndex
-
-                        color: isCurrent ? "#24283B" : "transparent"
-                        border.color: isCurrent ? config.borderHighlightColor : "transparent"
-                        border.width: 1
-
-                        Row {
-                            anchors.fill: parent
-                            anchors.margins: 8
-                            spacing: 14
-
-                            Item {
-                                width: 42
-                                height: 42
-                                anchors.verticalCenter: parent.verticalCenter
-
-                                Image {
-                                    anchors.fill: parent
-                                    source: model.hasIcon ? "image://appicon/" + model.iconName : ""
-                                    visible: model.hasIcon
-                                    fillMode: Image.PreserveAspectFit
-                                }
-
-                                Rectangle {
-                                    anchors.fill: parent
-                                    visible: !model.hasIcon
-                                    color: "#1F2335"
-                                    radius: width / 2
-
-                                    Text {
-                                        anchors.centerIn: parent
-                                        text: model.firstLetter
-                                        color: "white"
-                                        font.family: config.fontFamily
-                                        font.bold: true
-                                        font.pixelSize: 18
-                                    }
-                                }
-                            }
-
-                            Column {
-                                anchors.verticalCenter: parent.verticalCenter
-                                spacing: 2
-
-                                Text {
-                                    text: model.name
-                                    color: "white"
-                                    font.family: config.fontFamily
-                                    font.bold: true
-                                    font.pixelSize: 15
-                                }
-
-                                Text {
-                                    text: model.exec
-                                    color: "#787C99"
-                                    font.family: config.fontFamily
-                                    font.pixelSize: 11
-                                    elide: Text.ElideRight
-                                    width: 440
-                                }
-                            }
-                        }
-
-                        MouseArea {
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            onEntered: searchListIndex = index
-                            onClicked: {
-                                appCatalog.launch(model.desktopId);
-                                mainWrapper.active = false;
-                            }
-                        }
-                    }
-                }
-
-                Text {
-                    anchors.centerIn: parent
-                    text: "No applications found"
-                    color: "#565F89"
-                    font.family: config.fontFamily
-                    font.pixelSize: 16
-                    visible: searchListView.count === 0
                 }
             }
         }

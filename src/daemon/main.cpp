@@ -4,7 +4,6 @@
 #include "ConfigStore.hpp"
 
 #include <LayerShellQt/Window>
-
 #include <QGuiApplication>
 #include <QQuickWindow>
 #include <QQmlApplicationEngine>

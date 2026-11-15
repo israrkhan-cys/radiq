@@ -62,11 +62,16 @@ QString escapeLuaString(const QString &s) {
 } // namespace
 
 AppCatalogModel::AppCatalogModel(ConfigStore *configStore, QObject *parent)
-    : QAbstractListModel(parent), m_configStore(configStore) {
+    : QAbstractListModel(parent), m_configStore(configStore), m_watcher(this), m_refreshTimer(this) {
+    m_refreshTimer.setSingleShot(true);
+    connect(&m_watcher, &QFileSystemWatcher::directoryChanged, this, [this]() {
+        m_refreshTimer.start(800);
+    });
+    connect(&m_refreshTimer, &QTimer::timeout, this, &AppCatalogModel::refresh);
     if (m_configStore) {
-        connect(m_configStore, &ConfigStore::pinnedAppsChanged, this, &AppCatalogModel::loadApps);
+        connect(m_configStore, &ConfigStore::pinnedAppsChanged, this, &AppCatalogModel::rebuildWheelApps);
     }
-    loadApps();
+    refresh();
 }
 
 int AppCatalogModel::rowCount(const QModelIndex &parent) const {
@@ -192,7 +197,23 @@ const QVector<AppInfo> &AppCatalogModel::apps() const {
     return m_allApps;
 }
 
-void AppCatalogModel::loadApps() {
+QStringList AppCatalogModel::applicationDirectories() const {
+    QStringList directories;
+    for (const QString &dirPath : QStandardPaths::standardLocations(QStandardPaths::ApplicationsLocation)) {
+        directories.append(dirPath);
+        if (!QDir(dirPath).exists()) {
+            continue;
+        }
+
+        QDirIterator it(dirPath, QDir::Dirs | QDir::NoDotAndDotDot, QDirIterator::Subdirectories);
+        while (it.hasNext()) {
+            directories.append(it.next());
+        }
+    }
+    return directories;
+}
+
+void AppCatalogModel::scanApps() {
     m_allApps.clear();
     QSet<QString> processedDesktopIds;
 
@@ -286,6 +307,12 @@ void AppCatalogModel::loadApps() {
         }
     }
 
+    qDebug() << "scanApps:" << m_allApps.size() << "apps, kile found:"
+         << (appByDesktopId("org.kde.kile.desktop") != nullptr);
+        
+}
+
+void AppCatalogModel::rebuildWheelApps() {
     // Get target lists from ConfigStore or fallback
     QStringList targetDesktopIds;
     if (m_configStore) {
@@ -351,6 +378,44 @@ void AppCatalogModel::loadApps() {
         m_wheelApps.append(map);
     }
     emit wheelAppsChanged();
+}
+
+void AppCatalogModel::refresh() {
+    scanApps();
+    rebuildWheelApps();
+    updateFilteredApps();
+    rewatch();
+}
+
+void AppCatalogModel::refreshIfStale() {
+    const QStringList directories = applicationDirectories();
+    if (directories.size() != m_directoryMtimes.size()) {
+        refresh();
+        return;
+    }
+
+    for (const QString &path : directories) {
+        const QDateTime mtime = QFileInfo(path).lastModified();
+        if (!m_directoryMtimes.contains(path) || m_directoryMtimes.value(path) != mtime) {
+            refresh();
+            return;
+        }
+    }
+}
+
+void AppCatalogModel::rewatch() {
+    m_watcher.removePaths(m_watcher.directories());
+    const QStringList directories = applicationDirectories();
+    QStringList existingDirectories;
+    m_directoryMtimes.clear();
+    for (const QString &path : directories) {
+        const QFileInfo info(path);
+        m_directoryMtimes.insert(path, info.lastModified());
+        if (info.isDir()) {
+            existingDirectories.append(path);
+        }
+    }
+    m_watcher.addPaths(existingDirectories);
 }
 
 void AppCatalogModel::updateFilteredApps() {
