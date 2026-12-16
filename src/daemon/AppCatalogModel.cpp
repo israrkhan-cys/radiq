@@ -173,6 +173,10 @@ QString AppCatalogModel::searchQuery() const {
     return m_searchQuery;
 }
 
+int AppCatalogModel::count() const {
+    return m_filteredApps.size();
+}
+
 void AppCatalogModel::setSearchQuery(const QString &query) {
     if (m_searchQuery == query) return;
     m_searchQuery = query;
@@ -445,6 +449,7 @@ void AppCatalogModel::updateFilteredApps() {
         }
     }
     endResetModel();
+    emit countChanged();
 }
 
 AppIconProvider::AppIconProvider()

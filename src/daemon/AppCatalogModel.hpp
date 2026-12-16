@@ -26,6 +26,7 @@ class AppCatalogModel final : public QAbstractListModel {
     Q_OBJECT
     Q_PROPERTY(QString searchQuery READ searchQuery WRITE setSearchQuery NOTIFY searchQueryChanged)
     Q_PROPERTY(QVariantList wheelApps READ wheelApps NOTIFY wheelAppsChanged)
+    Q_PROPERTY(int count READ count NOTIFY countChanged)
     
 
 public:
@@ -53,6 +54,7 @@ public:
 
     QString searchQuery() const;
     void setSearchQuery(const QString &query);
+    int count() const;
 
     QVariantList wheelApps() const;
 
@@ -62,6 +64,7 @@ public:
 signals:
     void searchQueryChanged();
     void wheelAppsChanged();
+    void countChanged();
 
 private:
     void scanApps();
