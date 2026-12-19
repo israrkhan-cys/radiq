@@ -8,7 +8,7 @@ A Wayland-native, game-inspired radial application launcher designed for Arch Li
 
 ---
 ## Preview
-![Preview](/preview/2026-07-29-024259_hyprshot.png)
+![Preview](/preview/2026-12-19-163708_hyprshot.png)
 
 ![Project Demo](preview/output.gif)
 
