@@ -19,6 +19,11 @@ class ConfigStore final : public QObject {
     Q_PROPERTY(int blurAmount READ blurAmount WRITE setBlurAmount NOTIFY blurAmountChanged)
     Q_PROPERTY(int animationDurationMs READ animationDurationMs WRITE setAnimationDurationMs NOTIFY animationDurationMsChanged)
     Q_PROPERTY(QString fontFamily READ fontFamily WRITE setFontFamily NOTIFY fontFamilyChanged)
+    Q_PROPERTY(QString secondarySurfaceColor READ secondarySurfaceColor WRITE setSecondarySurfaceColor NOTIFY secondarySurfaceColorChanged)
+    Q_PROPERTY(QString primaryTextColor READ primaryTextColor WRITE setPrimaryTextColor NOTIFY primaryTextColorChanged)
+    Q_PROPERTY(QString secondaryTextColor READ secondaryTextColor WRITE setSecondaryTextColor NOTIFY secondaryTextColorChanged)
+    Q_PROPERTY(QString primaryIconColor READ primaryIconColor WRITE setPrimaryIconColor NOTIFY primaryIconColorChanged)
+    Q_PROPERTY(QString selectedIconColor READ selectedIconColor WRITE setSelectedIconColor NOTIFY selectedIconColorChanged)
 
 public:
     explicit ConfigStore(QObject *parent = nullptr);
@@ -62,6 +67,21 @@ public:
     QString fontFamily() const { return m_fontFamily; }
     void setFontFamily(const QString &val);
 
+    QString secondarySurfaceColor() const { return m_secondarySurfaceColor; }
+    void setSecondarySurfaceColor(const QString &val);
+
+    QString primaryTextColor() const { return m_primaryTextColor; }
+    void setPrimaryTextColor(const QString &val);
+
+    QString secondaryTextColor() const { return m_secondaryTextColor; }
+    void setSecondaryTextColor(const QString &val);
+
+    QString primaryIconColor() const { return m_primaryIconColor; }
+    void setPrimaryIconColor(const QString &val);
+
+    QString selectedIconColor() const { return m_selectedIconColor; }
+    void setSelectedIconColor(const QString &val);
+
     QString configFilePath() const;
 
 signals:
@@ -78,6 +98,11 @@ signals:
     void blurAmountChanged();
     void animationDurationMsChanged();
     void fontFamilyChanged();
+    void secondarySurfaceColorChanged();
+    void primaryTextColorChanged();
+    void secondaryTextColorChanged();
+    void primaryIconColorChanged();
+    void selectedIconColorChanged();
 
 private:
     void loadConfig();
@@ -87,15 +112,20 @@ private:
     QString m_hotkeyDisplay;
     int m_ringOuterRadius = 230;
     int m_ringInnerRadius = 100;
-    int m_iconSize = 56;
+    int m_iconSize = 52;
     QString m_wedgeColor;
     QString m_wedgeHighlightColor;
     QString m_borderColor;
     QString m_borderHighlightColor;
     QString m_scrimColor;
-    int m_blurAmount = 10;
-    int m_animationDurationMs = 130;
+    int m_blurAmount = 0;
+    int m_animationDurationMs = 120;
     QString m_fontFamily;
+    QString m_secondarySurfaceColor;
+    QString m_primaryTextColor;
+    QString m_secondaryTextColor;
+    QString m_primaryIconColor;
+    QString m_selectedIconColor;
 
     QString m_configFilePath;
 };

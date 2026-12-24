@@ -47,6 +47,7 @@ public:
 
     Q_INVOKABLE QString desktopIdAt(int row) const;
     Q_INVOKABLE QString nameAt(int row) const;
+    Q_INVOKABLE QVariantMap filteredAppAt(int row) const;
     Q_INVOKABLE void launch(const QString &desktopId);
     Q_INVOKABLE void launchExec(const QString &exec);
     Q_INVOKABLE void refresh();

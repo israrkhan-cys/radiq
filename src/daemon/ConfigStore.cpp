@@ -35,15 +35,20 @@ void ConfigStore::loadConfig() {
     m_hotkeyDisplay = "SUPER + A";
     m_ringOuterRadius = 230;
     m_ringInnerRadius = 100;
-    m_iconSize = 56;
-    m_wedgeColor = "#CC1F2335";
-    m_wedgeHighlightColor = "#2D3F76";
-    m_borderColor = "#414868";
-    m_borderHighlightColor = "#7AA2F7";
-    m_scrimColor = "#CC0F0F15";
-    m_blurAmount = 10;
-    m_animationDurationMs = 130;
+    m_iconSize = 52;
+    m_wedgeColor = "#161616";
+    m_wedgeHighlightColor = "#E8E8E8";
+    m_borderColor = "#353535";
+    m_borderHighlightColor = "#F4F4F4";
+    m_scrimColor = "#00000000";
+    m_blurAmount = 0;
+    m_animationDurationMs = 120;
     m_fontFamily = "Inter, Roboto, sans-serif";
+    m_secondarySurfaceColor = "#202020";
+    m_primaryTextColor = "#F2F2F2";
+    m_secondaryTextColor = "#858585";
+    m_primaryIconColor = "#F0F0F0";
+    m_selectedIconColor = "#151515";
 
     QFile file(m_configFilePath);
     if (!file.exists()) {
@@ -151,6 +156,22 @@ void ConfigStore::loadConfig() {
     } else {
         qWarning() << "Config missing key: 'fontFamily'. Using default.";
     }
+
+    if (const QString val = obj.value("secondarySurfaceColor").toString(); !val.isEmpty()) {
+        m_secondarySurfaceColor = val;
+    }
+    if (const QString val = obj.value("primaryTextColor").toString(); !val.isEmpty()) {
+        m_primaryTextColor = val;
+    }
+    if (const QString val = obj.value("secondaryTextColor").toString(); !val.isEmpty()) {
+        m_secondaryTextColor = val;
+    }
+    if (const QString val = obj.value("primaryIconColor").toString(); !val.isEmpty()) {
+        m_primaryIconColor = val;
+    }
+    if (const QString val = obj.value("selectedIconColor").toString(); !val.isEmpty()) {
+        m_selectedIconColor = val;
+    }
 }
 
 void ConfigStore::saveDefaultConfig() {
@@ -172,6 +193,11 @@ void ConfigStore::saveDefaultConfig() {
     obj["blurAmount"] = m_blurAmount;
     obj["animationDurationMs"] = m_animationDurationMs;
     obj["fontFamily"] = m_fontFamily;
+    obj["secondarySurfaceColor"] = m_secondarySurfaceColor;
+    obj["primaryTextColor"] = m_primaryTextColor;
+    obj["secondaryTextColor"] = m_secondaryTextColor;
+    obj["primaryIconColor"] = m_primaryIconColor;
+    obj["selectedIconColor"] = m_selectedIconColor;
 
     QFileInfo info(m_configFilePath);
     QDir().mkpath(info.absolutePath());
@@ -251,4 +277,29 @@ void ConfigStore::setFontFamily(const QString &val) {
     if (m_fontFamily == val) return;
     m_fontFamily = val;
     emit fontFamilyChanged();
+}
+void ConfigStore::setSecondarySurfaceColor(const QString &val) {
+    if (m_secondarySurfaceColor == val) return;
+    m_secondarySurfaceColor = val;
+    emit secondarySurfaceColorChanged();
+}
+void ConfigStore::setPrimaryTextColor(const QString &val) {
+    if (m_primaryTextColor == val) return;
+    m_primaryTextColor = val;
+    emit primaryTextColorChanged();
+}
+void ConfigStore::setSecondaryTextColor(const QString &val) {
+    if (m_secondaryTextColor == val) return;
+    m_secondaryTextColor = val;
+    emit secondaryTextColorChanged();
+}
+void ConfigStore::setPrimaryIconColor(const QString &val) {
+    if (m_primaryIconColor == val) return;
+    m_primaryIconColor = val;
+    emit primaryIconColorChanged();
+}
+void ConfigStore::setSelectedIconColor(const QString &val) {
+    if (m_selectedIconColor == val) return;
+    m_selectedIconColor = val;
+    emit selectedIconColorChanged();
 }

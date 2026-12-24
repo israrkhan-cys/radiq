@@ -125,6 +125,19 @@ QString AppCatalogModel::nameAt(int row) const {
     return m_filteredApps.at(row).name;
 }
 
+QVariantMap AppCatalogModel::filteredAppAt(int row) const {
+    if (row < 0 || row >= m_filteredApps.size()) return QVariantMap();
+    const AppInfo &app = m_filteredApps.at(row);
+    return {
+        {QStringLiteral("desktopId"), app.desktopId},
+        {QStringLiteral("name"), app.name},
+        {QStringLiteral("exec"), app.exec},
+        {QStringLiteral("iconName"), app.iconName},
+        {QStringLiteral("firstLetter"), app.firstLetter},
+        {QStringLiteral("hasIcon"), app.hasIcon},
+    };
+}
+
 void AppCatalogModel::launch(const QString &desktopId) {
     const AppInfo *app = appByDesktopId(desktopId);
     if (app) {
@@ -180,8 +193,8 @@ int AppCatalogModel::count() const {
 void AppCatalogModel::setSearchQuery(const QString &query) {
     if (m_searchQuery == query) return;
     m_searchQuery = query;
-    emit searchQueryChanged();
     updateFilteredApps();
+    emit searchQueryChanged();
 }
 
 QVariantList AppCatalogModel::wheelApps() const {
